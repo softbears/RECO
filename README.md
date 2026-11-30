@@ -1,8 +1,8 @@
 # RECO
 
-脑连接二分类论文，保留完整 RECO、论文采用的五个基底模型和校准对比方法。模型与完整方法的损失计算沿用原项目实现；。
+脑连接二分类论文，保留完整 RECO、论文采用的五个基底模型和校准对比方法。模型与完整方法的损失计算沿用原项目实现。
 
-本目录提供 ABIDE-I 下载、REST-meta-MDD 获取说明及两者的预处理代码。
+本目录提供预处理成品数据集下载链接，以及 ABIDE-I 下载、REST-meta-MDD 获取说明与两者的预处理代码。
 
 ## 保留内容
 
@@ -30,7 +30,36 @@ python -m pip install -r requirements.txt
 
 已在 Python 3.11.5、PyTorch 2.0.0、NumPy 1.26.4 环境验证。依赖文件固定 PyTorch 2.0.0，以保留原 Com-BrainTF 的 Transformer 接口；使用 CUDA 时需安装与该版本匹配的 PyTorch 构建。
 
-## 从下载到首次运行
+## 数据集下载（预处理成品）
+
+已整理好论文使用的两个预处理脑功能连接数据集（可直接用于复现训练，免去原始下载与预处理步骤）：
+
+- **百度网盘**：<https://pan.baidu.com/s/14iM2cQHDY4RNPx8mjpSOtA?pwd=j6g7>（提取码：`j6g7`）
+
+| 压缩包 | 包含文件 | 脑模板 | 有效样本数 | 适用基底模型 |
+|---|---|---|---|---|
+| `ABIDE-I_FC_RECO.zip` | `ABIDE-I/abide1_aal116.npy` | AAL116 | 1,035（505 ASD / 530 NC） | `graphtf`、`brainnetcnn`、`hmagpc` |
+| `ABIDE-I_FC_RECO.zip` | `ABIDE-I/abide.npy` | CC200 | 1,035（505 ASD / 530 NC） | `comtf`、`rplgn` |
+| `REST-meta-MDD_FC_RECO.zip` | `MDD/mdd_gsr_aal116.npy` | AAL116 | 2,244（1,199 MDD / 1,045 NC） | `graphtf`、`brainnetcnn`、`hmagpc` |
+| `REST-meta-MDD_FC_RECO.zip` | `MDD/mdd_gsr_cc200.npy` | CC200 | 2,280（1,215 MDD / 1,065 NC） | `comtf`、`rplgn` |
+
+将两个压缩包解压至 `data/` 目录后即可直接验证并训练：
+
+```powershell
+# 验证数据
+python validate_data.py --data data/ABIDE-I/abide1_aal116.npy --check-model
+python validate_data.py --data data/MDD/mdd_gsr_aal116.npy --check-model
+
+# 直接运行 RECO 训练（有 GPU 时可将 --device cpu 改为 --device cuda）
+python train.py --data data/ABIDE-I/abide1_aal116.npy --dataset abide --model graphtf --method reco --device cpu
+python train.py --data data/ABIDE-I/abide.npy --dataset abide --model comtf --atlas cc200 --method reco --device cpu
+python train.py --data data/MDD/mdd_gsr_aal116.npy --dataset mdd --model graphtf --method reco --device cpu
+python train.py --data data/MDD/mdd_gsr_cc200.npy --dataset mdd --model comtf --atlas cc200 --method reco --device cpu
+```
+
+> 如需从官方渠道自行获取并预处理原始数据（ABIDE-I 来自 Preprocessed Connectomes Project；REST-meta-MDD 来自 Psychological Science Data Bank），请参考下方步骤及 [数据获取与运行说明](docs/DATA.md)。
+
+## 从官方原始数据预处理到首次运行
 
 ABIDE-I 可以通过 PCP 官方公开存储库直接下载。以下命令选择一个含两类标签的小样本子集，过滤无法计算 Pearson 相关的 ROI，并用 CPU 跑 2 epoch。小样本只用于检查流程，正式实验需要完整队列。
 
@@ -96,8 +125,7 @@ python train_loso.py --data data/abide/abide_aal116.npy --dataset abide --method
 
 # REST-meta-MDD 跨站点留一
 python train_loso.py --data data/mdd/mdd_gsr_aal116.npy --dataset mdd --method bsce_gra --device cpu
-
-
+```
 
 普通训练默认进行 5 次 70%/10%/20% 分层划分，优先按 `site × label` 联合分层，每次训练 200 epoch。沿用原实现的处理：任一非空联合层少于 3 人时，会发出警告并自动退回标签分层；请记录此情况，不能将其报告为联合分层。划分种子为 `seed + repeat`，训练种子为 `seed + 1000 × repeat`。训练前 1/3 结束后，按验证集 ACC 选优，AUC 用于并列决胜。测试集仅在模型选定后评估。
 
